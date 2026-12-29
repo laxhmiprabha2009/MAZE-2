@@ -293,7 +293,14 @@ function resizeCanvas() {
   render();
 }
 
-// Check if a circle at (x, y) with radius collides with any wall tile or static obstacle
+// Check circle-vs-AABB overlap between a sprite circle and a rectangular tile
+function circleIntersectsRect(cx, cy, radius, rx, ry, rw, rh) {
+  const closestX = Math.max(rx, Math.min(cx, rx + rw));
+  const closestY = Math.max(ry, Math.min(cy, ry + rh));
+  return Math.hypot(cx - closestX, cy - closestY) < radius;
+}
+
+// Check if the player sprite at (x, y) collides with any wall tile or static obstacle
 function collidesWithWall(x, y, radius) {
   const maze = getCurrentMaze();
   const minCol = Math.floor((x - radius) / TILE_SIZE);
@@ -301,19 +308,26 @@ function collidesWithWall(x, y, radius) {
   const minRow = Math.floor((y - radius) / TILE_SIZE);
   const maxRow = Math.floor((y + radius) / TILE_SIZE);
 
+  // Wall & ocean border tile collision (circle vs AABB for smooth corner sliding)
   for (let row = minRow; row <= maxRow; row++) {
     for (let col = minCol; col <= maxCol; col++) {
       if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return true;
-      if (maze.grid[row][col] !== 0) return true;
+      if (maze.grid[row][col] !== 0) {
+        const tx = col * TILE_SIZE;
+        const ty = row * TILE_SIZE;
+        if (circleIntersectsRect(x, y, radius, tx, ty, TILE_SIZE, TILE_SIZE)) {
+          return true;
+        }
+      }
     }
   }
 
-  // Check static obstacles inside the maze
+  // Static obstacle sprite collision (circle vs circle)
   const obstacles = maze.obstacles || [];
   for (const obs of obstacles) {
     const ox = obs.col * TILE_SIZE + TILE_SIZE / 2;
     const oy = obs.row * TILE_SIZE + TILE_SIZE / 2;
-    const obsRadius = 11;
+    const obsRadius = obs.type === "rock" ? 12 : 11;
     if (Math.hypot(x - ox, y - oy) < radius + obsRadius) {
       return true;
     }
