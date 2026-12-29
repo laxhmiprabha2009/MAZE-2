@@ -169,6 +169,33 @@ const MAZE_DATA = {
       { col: 7, row: 9, type: "rock" },
       { col: 11, row: 11, type: "tree" },
     ],
+    // Moving hazards patrolling along predefined paths
+    hazards: [
+      {
+        speed: 95,
+        path: [
+          { col: 4, row: 5 },
+          { col: 6, row: 5 },
+          { col: 4, row: 5 },
+        ],
+      },
+      {
+        speed: 110,
+        path: [
+          { col: 13, row: 5 },
+          { col: 18, row: 5 },
+          { col: 13, row: 5 },
+        ],
+      },
+      {
+        speed: 105,
+        path: [
+          { col: 12, row: 9 },
+          { col: 18, row: 9 },
+          { col: 12, row: 9 },
+        ],
+      },
+    ],
   },
   World: {
     start: { col: 1, row: 1, label: "New York" },
@@ -262,8 +289,92 @@ const state = {
 
 // Active keyboard input state
 const keysPressed = new Set();
+let activeHazards = [];
+let hazardCooldown = 0;
 let animationFrameId = null;
 let lastTimestamp = 0;
+
+function initHazards() {
+  const maze = getCurrentMaze();
+  hazardCooldown = 0;
+  activeHazards = (maze.hazards || []).map((h) => ({
+    ...h,
+    segment: 0,
+    x: h.path[0].col * TILE_SIZE + TILE_SIZE / 2,
+    y: h.path[0].row * TILE_SIZE + TILE_SIZE / 2,
+  }));
+}
+
+function updateHazards(dt) {
+  if (hazardCooldown > 0) hazardCooldown = Math.max(0, hazardCooldown - dt);
+
+  activeHazards.forEach((h) => {
+    if (!h.path || h.path.length < 2) return;
+    const nextIndex = (h.segment + 1) % h.path.length;
+    const targetX = h.path[nextIndex].col * TILE_SIZE + TILE_SIZE / 2;
+    const targetY = h.path[nextIndex].row * TILE_SIZE + TILE_SIZE / 2;
+    const dx = targetX - h.x;
+    const dy = targetY - h.y;
+    const dist = Math.hypot(dx, dy);
+    const step = h.speed * dt;
+
+    if (dist <= step) {
+      h.x = targetX;
+      h.y = targetY;
+      h.segment = nextIndex;
+    } else {
+      h.x += (dx / dist) * step;
+      h.y += (dy / dist) * step;
+    }
+  });
+}
+
+function drawHazards() {
+  activeHazards.forEach((h) => {
+    // Draw faint dashed patrol path so players can anticipate movement
+    if (h.path && h.path.length >= 2) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(220, 38, 38, 0.25)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      h.path.forEach((pt, idx) => {
+        const px = pt.col * TILE_SIZE + TILE_SIZE / 2;
+        const py = pt.row * TILE_SIZE + TILE_SIZE / 2;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Draw moving storm/hazard sprite
+    ctx.save();
+    ctx.translate(h.x, h.y);
+
+    ctx.fillStyle = "rgba(220, 38, 38, 0.22)";
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "#dc2626";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner exclamation warning mark
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 12px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("!", 0, 1);
+
+    ctx.restore();
+  });
+}
 
 function getCurrentMaze() {
   return MAZE_DATA[state.region] || MAZE_DATA.Europe;
@@ -672,6 +783,7 @@ function render() {
     drawEndpoints();
     drawObstacles();
     drawClues();
+    drawHazards();
     drawPlayer();
   }
 }
@@ -779,6 +891,20 @@ function checkInteractions() {
       updateHUD();
     }
   });
+
+  // Check moving hazard collision
+  if (hazardCooldown <= 0 && !state.reachedDestination) {
+    for (const h of activeHazards) {
+      if (Math.hypot(player.x - h.x, player.y - h.y) < player.size / 2 + 8) {
+        hazardCooldown = 1.0;
+        state.score = Math.max(0, state.score - 50);
+        resetPlayerToStart();
+        clueText.textContent = "Hit a moving hazard! Sent back to start (-50 pts). Watch their patrol paths!";
+        updateHUD();
+        break;
+      }
+    }
+  }
 }
 
 // Update player position with smooth wall sliding
@@ -836,6 +962,7 @@ function gameLoop(timestamp) {
   lastTimestamp = timestamp;
 
   if (!isModalOpen()) {
+    updateHazards(dt);
     updatePlayer(dt);
   }
 
@@ -879,6 +1006,7 @@ function startGame() {
   state.completedTargets.clear();
   state.reachedDestination = false;
   resetPlayerToStart();
+  initHazards();
 
   clueText.textContent = maze.objective
     ? `Objective: ${maze.objective}`
