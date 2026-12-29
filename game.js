@@ -25,6 +25,7 @@ const menuBtn = document.getElementById("menu-btn");
 
 const scoreDisplay = document.getElementById("score-display");
 const timerDisplay = document.getElementById("timer-display");
+const targetsDisplay = document.getElementById("targets-display");
 const regionDisplay = document.getElementById("region-display");
 const difficultyDisplay = document.getElementById("difficulty-display");
 const levelCards = document.querySelectorAll(".level-card");
@@ -865,11 +866,15 @@ function formatTime(seconds) {
 }
 
 function updateHUD() {
+  const maze = getCurrentMaze();
+  const targets = maze.targets || [{ id: "main", ...maze.destination }];
+
   scoreDisplay.textContent = state.score;
   regionDisplay.textContent = state.region;
   difficultyDisplay.textContent = state.difficulty;
   timerDisplay.textContent = formatTime(state.timeLeft);
   timerDisplay.classList.toggle("timer-low", state.timeLeft <= 15);
+  targetsDisplay.textContent = `${state.completedTargets.size}/${targets.length}`;
 }
 
 function isModalOpen() {
