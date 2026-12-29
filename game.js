@@ -892,17 +892,23 @@ function checkInteractions() {
     }
   });
 
-  // Check moving hazard collision
-  if (hazardCooldown <= 0 && !state.reachedDestination) {
-    for (const h of activeHazards) {
-      if (Math.hypot(player.x - h.x, player.y - h.y) < player.size / 2 + 8) {
-        hazardCooldown = 1.0;
-        state.score = Math.max(0, state.score - 50);
-        resetPlayerToStart();
-        clueText.textContent = "Hit a moving hazard! Sent back to start (-50 pts). Watch their patrol paths!";
-        updateHUD();
-        break;
-      }
+  // Check moving hazard collision every frame (even when the player is standing still)
+  checkHazardCollision();
+}
+
+function checkHazardCollision() {
+  if (hazardCooldown > 0 || state.reachedDestination) return;
+
+  for (const h of activeHazards) {
+    const hitDistance = player.size / 2 + 10; // player radius + hazard radius
+    if (Math.hypot(player.x - h.x, player.y - h.y) < hitDistance) {
+      hazardCooldown = 1.2;
+      state.score = Math.max(0, state.score - 50);
+      resetPlayerToStart();
+      clueText.textContent =
+        "⚠ Hit a moving hazard! Sent back to start (-50 pts). Watch the dashed patrol paths!";
+      updateHUD();
+      break;
     }
   }
 }
@@ -964,6 +970,7 @@ function gameLoop(timestamp) {
   if (!isModalOpen()) {
     updateHazards(dt);
     updatePlayer(dt);
+    checkHazardCollision();
   }
 
   render();
