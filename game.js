@@ -41,48 +41,62 @@ const ROWS = LOGICAL_HEIGHT / TILE_SIZE; // 14
 // 2 = Water / ocean barrier
 const MAZE_DATA = {
   Europe: {
-    // Level 1: Beginner-friendly two-step maze with wide corridors
-    start: { col: 2, row: 3, label: "London" },
-    destination: { col: 17, row: 9, label: "Rome" },
+    // Level 1: Clear objective, 3 map clues, extra static obstacles & engaging paths
+    objective: "Solve all 3 map clues (Paris, Berlin, Venice) and navigate around obstacles to reach Rome!",
+    start: { col: 1, row: 2, label: "London" },
+    destination: { col: 18, row: 11, label: "Rome" },
     grid: [
       [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
-      [2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2],
-      [2,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,2],
-      [2,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,2],
-      [2,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,2],
-      [2,1,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,2],
-      [2,1,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,2],
-      [2,1,1,1,1,1,1,1,1,1,1,0,0,0,1,1,1,1,1,2],
-      [2,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,2],
-      [2,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,2],
-      [2,1,1,1,1,1,1,1,1,1,0,0,0,0,0,0,0,0,0,2],
-      [2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2],
-      [2,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2],
+      [2,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,2],
+      [2,0,0,1,1,0,1,0,1,1,1,1,0,1,0,1,1,1,0,2],
+      [2,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,2],
+      [2,1,1,1,1,1,1,1,1,1,0,1,1,1,1,1,0,1,0,2],
+      [2,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,2],
+      [2,0,1,1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,0,2],
+      [2,0,0,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,0,2],
+      [2,1,1,1,1,1,0,1,1,1,1,1,0,1,1,1,1,1,0,2],
+      [2,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,1,0,2],
+      [2,0,1,1,1,1,1,1,1,1,0,1,1,1,1,1,0,1,0,2],
+      [2,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,2],
+      [2,1,1,1,1,1,1,1,1,1,1,1,1,1,0,0,0,1,0,2],
       [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
     ],
     clues: [
       {
-        col: 10,
-        row: 3,
+        col: 4,
+        row: 1,
         label: "Paris",
-        clue: "Step 1 · Western Europe · Famous for the Eiffel Tower and the Louvre Museum.",
+        clue: "Clue 1/3 · Western Europe · Along the Seine River · Home of the Eiffel Tower & the Louvre.",
         question: "Which country is Paris the capital of?",
         options: ["France", "Spain", "Belgium", "Italy"],
         answer: "France",
       },
       {
+        col: 10,
+        row: 5,
+        label: "Berlin",
+        clue: "Clue 2/3 · Central Europe · East of France · Famous for the Brandenburg Gate.",
+        question: "Which country is Berlin the capital of?",
+        options: ["Austria", "Poland", "Germany", "Netherlands"],
+        answer: "Germany",
+      },
+      {
         col: 14,
         row: 9,
         label: "Venice",
-        clue: "Step 2 · Southern Europe · Known for canals and gondolas — just before Rome!",
+        clue: "Clue 3/3 · Southern Europe · Built on canals with gondolas — head south-east to Rome!",
         question: "Which country is Venice located in?",
         options: ["Greece", "Portugal", "Croatia", "Italy"],
         answer: "Italy",
       },
     ],
     obstacles: [
-      { col: 6, row: 3, type: "tree" },
-      { col: 12, row: 6, type: "rock" },
+      { col: 2, row: 3, type: "tree" },
+      { col: 8, row: 1, type: "rock" },
+      { col: 5, row: 5, type: "tree" },
+      { col: 12, row: 7, type: "rock" },
+      { col: 7, row: 11, type: "tree" },
+      { col: 16, row: 11, type: "rock" },
     ],
   },
   Asia: {
@@ -841,7 +855,9 @@ function startGame() {
   state.reachedDestination = false;
   resetPlayerToStart();
 
-  clueText.textContent = `Start: ${maze.start.label} → Destination: ${maze.destination.label}. Collect pins for country clues!`;
+  clueText.textContent = maze.objective
+    ? `Objective: ${maze.objective}`
+    : `Start: ${maze.start.label} → Destination: ${maze.destination.label}. Collect pins for country clues!`;
   startScreen.classList.add("hidden");
   instructionsModal.classList.add("hidden");
   hud.classList.remove("hidden");
