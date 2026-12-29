@@ -110,7 +110,7 @@ const MAZE_DATA = {
       { col: 5, row: 5, type: "tree" },
       { col: 12, row: 7, type: "rock" },
       { col: 7, row: 11, type: "tree" },
-      { col: 16, row: 11, type: "rock" },
+      { col: 16, row: 12, type: "rock" },
     ],
   },
   Asia: {
