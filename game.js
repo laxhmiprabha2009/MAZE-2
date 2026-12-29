@@ -1,11 +1,21 @@
-// 2D Geography Maze Game — Single-Screen Responsive Canvas Controller
+// 2D Geography Maze Game — Single-Screen Responsive Canvas & Maze Engine
 
 const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
 
 const startScreen = document.getElementById("start-screen");
 const instructionsModal = document.getElementById("instructions-modal");
+const questionModal = document.getElementById("question-modal");
+const questionBadge = document.getElementById("question-badge");
+const questionTitle = document.getElementById("question-title");
+const questionClue = document.getElementById("question-clue");
+const questionPrompt = document.getElementById("question-prompt");
+const optionsGrid = document.getElementById("options-grid");
+const questionFeedback = document.getElementById("question-feedback");
+const continueBtn = document.getElementById("continue-btn");
 const hud = document.getElementById("hud");
+const clueBar = document.getElementById("clue-bar");
+const clueText = document.getElementById("clue-text");
 
 const startBtn = document.getElementById("start-btn");
 const instructionsBtn = document.getElementById("instructions-btn");
@@ -18,37 +28,226 @@ const regionDisplay = document.getElementById("region-display");
 const difficultyDisplay = document.getElementById("difficulty-display");
 const levelCards = document.querySelectorAll(".level-card");
 
-// Fixed logical canvas dimensions (all game math uses this coordinate space)
+// Fixed logical canvas dimensions (20 x 14 grid)
 const LOGICAL_WIDTH = 800;
 const LOGICAL_HEIGHT = 560;
-const TILE_SIZE = 40; // 20 x 14 grid
+const TILE_SIZE = 40;
+const COLS = LOGICAL_WIDTH / TILE_SIZE; // 20
+const ROWS = LOGICAL_HEIGHT / TILE_SIZE; // 14
 
-// Starting point (grid cell coordinates)
-const START_CELL = { col: 1, row: 1 };
+// Tile Legend:
+// 0 = Open parchment path
+// 1 = Mountain / border wall
+// 2 = Water / ocean barrier
+const MAZE_DATA = {
+  Europe: {
+    start: { col: 1, row: 1, label: "London" },
+    destination: { col: 18, row: 12, label: "Rome" },
+    grid: [
+      [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+      [2,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,2],
+      [2,0,1,1,0,1,0,1,1,1,1,0,1,0,1,1,1,1,0,2],
+      [2,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,2],
+      [2,1,0,1,1,1,1,1,1,0,1,1,1,1,1,1,0,1,0,2],
+      [2,0,0,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,2],
+      [2,0,1,1,1,1,1,0,1,1,1,1,1,1,0,1,1,1,0,2],
+      [2,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,2],
+      [2,1,1,1,1,0,1,1,1,0,1,1,0,1,1,1,1,1,0,2],
+      [2,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,1,0,2],
+      [2,0,1,1,1,1,1,0,1,1,0,1,1,1,1,1,0,1,0,2],
+      [2,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,2],
+      [2,1,1,1,1,0,0,0,1,1,1,1,1,1,0,0,0,1,0,2],
+      [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+    ],
+    clues: [
+      {
+        col: 4,
+        row: 1,
+        label: "Paris",
+        clue: "Western Europe · Along the Seine River · Home of the Eiffel Tower & the Louvre.",
+        question: "Which country is this landmark in?",
+        options: ["France", "Spain", "Belgium", "Italy"],
+        answer: "France",
+      },
+      {
+        col: 11,
+        row: 3,
+        label: "Berlin",
+        clue: "Central Europe · Famous for the Brandenburg Gate and rich modern history.",
+        question: "Which country is home to Berlin?",
+        options: ["Austria", "Poland", "Germany", "Netherlands"],
+        answer: "Germany",
+      },
+      {
+        col: 7,
+        row: 7,
+        label: "Zurich",
+        clue: "Surrounded by the Alps · Known for mountain railways, watches, and chocolate.",
+        question: "Which country is famous for the Alps and Zurich?",
+        options: ["Sweden", "Switzerland", "Norway", "Denmark"],
+        answer: "Switzerland",
+      },
+      {
+        col: 14,
+        row: 11,
+        label: "Venice",
+        clue: "Southern Europe · Built on canals with gondolas — head east for Rome!",
+        question: "Which country is Venice located in?",
+        options: ["Greece", "Portugal", "Croatia", "Italy"],
+        answer: "Italy",
+      },
+    ],
+    obstacles: [
+      { col: 3, row: 1, type: "rock" },
+      { col: 9, row: 3, type: "tree" },
+      { col: 5, row: 5, type: "rock" },
+      { col: 12, row: 7, type: "tree" },
+      { col: 16, row: 11, type: "rock" },
+    ],
+  },
+  Asia: {
+    start: { col: 1, row: 1, label: "Delhi" },
+    destination: { col: 18, row: 12, label: "Tokyo" },
+    grid: [
+      [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+      [2,0,0,1,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,2],
+      [2,1,0,1,0,1,1,0,1,0,1,1,1,0,1,0,1,1,0,2],
+      [2,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,1,0,0,2],
+      [2,0,1,1,1,1,0,1,1,1,1,0,1,1,1,1,1,0,1,2],
+      [2,0,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,2],
+      [2,1,1,1,0,1,1,1,0,1,1,0,1,0,1,1,1,1,0,2],
+      [2,0,0,0,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,2],
+      [2,0,1,1,1,1,1,1,0,1,0,1,1,1,1,0,1,1,1,2],
+      [2,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,0,0,2],
+      [2,1,1,0,1,0,1,1,1,1,1,1,0,1,1,1,1,1,0,2],
+      [2,0,0,0,0,0,1,0,0,0,0,0,0,1,0,0,0,0,0,2],
+      [2,0,1,1,1,0,0,0,1,1,1,1,0,0,0,1,1,1,0,2],
+      [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+    ],
+    clues: [
+      {
+        col: 7,
+        row: 1,
+        label: "Kathmandu",
+        clue: "Himalayan region · Gateway to Mount Everest, the world's tallest peak.",
+        question: "Which country is Kathmandu the capital of?",
+        options: ["Bhutan", "Nepal", "India", "Tibet"],
+        answer: "Nepal",
+      },
+      {
+        col: 13,
+        row: 3,
+        label: "Beijing",
+        clue: "East Asia · Near the Great Wall stretching thousands of miles.",
+        question: "Which country is Beijing located in?",
+        options: ["Japan", "Mongolia", "China", "Vietnam"],
+        answer: "China",
+      },
+      {
+        col: 5,
+        row: 7,
+        label: "Bangkok",
+        clue: "Southeast Asia · Known for ornate temples, floating markets, and street food.",
+        question: "Which country is Bangkok the capital of?",
+        options: ["Thailand", "Malaysia", "Laos", "Cambodia"],
+        answer: "Thailand",
+      },
+      {
+        col: 16,
+        row: 9,
+        label: "Seoul",
+        clue: "Korean Peninsula · A tech hub famed for royal palaces and K-culture.",
+        question: "Which country is home to Seoul?",
+        options: ["Taiwan", "Philippines", "South Korea", "Indonesia"],
+        answer: "South Korea",
+      },
+    ],
+    obstacles: [
+      { col: 4, row: 3, type: "tree" },
+      { col: 10, row: 5, type: "rock" },
+      { col: 17, row: 5, type: "tree" },
+      { col: 7, row: 9, type: "rock" },
+      { col: 11, row: 11, type: "tree" },
+    ],
+  },
+  World: {
+    start: { col: 1, row: 1, label: "New York" },
+    destination: { col: 18, row: 12, label: "Sydney" },
+    grid: [
+      [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+      [2,0,0,0,1,0,0,0,2,0,0,0,0,1,0,0,0,0,0,2],
+      [2,1,1,0,1,0,1,0,2,0,1,1,0,1,0,1,1,1,0,2],
+      [2,0,0,0,0,0,1,0,0,0,1,0,0,0,0,1,0,0,0,2],
+      [2,0,1,1,1,1,1,1,1,0,1,0,1,1,1,1,0,1,1,2],
+      [2,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,0,0,0,2],
+      [2,1,1,1,0,1,1,0,1,1,1,0,1,0,1,1,1,1,0,2],
+      [2,0,0,0,0,1,0,0,0,0,1,0,0,0,1,0,0,0,0,2],
+      [2,0,1,1,1,1,0,1,1,0,1,1,1,0,1,0,1,1,1,2],
+      [2,0,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,2],
+      [2,1,1,1,1,1,0,1,0,1,1,0,1,1,1,1,1,1,0,2],
+      [2,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1,0,2],
+      [2,0,1,1,1,1,1,1,0,0,0,1,1,1,1,1,0,0,0,2],
+      [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
+    ],
+    clues: [
+      {
+        col: 3,
+        row: 3,
+        label: "Rio",
+        clue: "South America · Atlantic coast · Home to Christ the Redeemer & the Amazon.",
+        question: "Which country is Rio de Janeiro in?",
+        options: ["Argentina", "Brazil", "Chile", "Peru"],
+        answer: "Brazil",
+      },
+      {
+        col: 11,
+        row: 1,
+        label: "Cairo",
+        clue: "North Africa · Along the Nile River · Famous for the Great Pyramids.",
+        question: "Which country is Cairo the capital of?",
+        options: ["Morocco", "Jordan", "Egypt", "Sudan"],
+        answer: "Egypt",
+      },
+      {
+        col: 7,
+        row: 7,
+        label: "Nairobi",
+        clue: "East Africa · Known for wildlife safaris and vast savanna plains.",
+        question: "Which country is Nairobi located in?",
+        options: ["Kenya", "Nigeria", "Ghana", "South Africa"],
+        answer: "Kenya",
+      },
+      {
+        col: 15,
+        row: 9,
+        label: "Singapore",
+        clue: "Southeast Asia · A green island city-state right near the equator.",
+        question: "What type of nation is Singapore?",
+        options: ["Landlocked state", "Island city-state", "Desert kingdom", "Mountain republic"],
+        answer: "Island city-state",
+      },
+    ],
+    obstacles: [
+      { col: 2, row: 1, type: "rock" },
+      { col: 5, row: 5, type: "tree" },
+      { col: 10, row: 3, type: "rock" },
+      { col: 16, row: 5, type: "tree" },
+      { col: 6, row: 11, type: "rock" },
+      { col: 13, row: 9, type: "tree" },
+    ],
+  },
+};
 
 // Player character state
 const player = {
-  col: START_CELL.col,
-  row: START_CELL.row,
-  x: START_CELL.col * TILE_SIZE + TILE_SIZE / 2,
-  y: START_CELL.row * TILE_SIZE + TILE_SIZE / 2,
-  size: 28,
-  speed: 220, // pixels per second
-  facing: "right", // "up" | "down" | "left" | "right"
+  col: 1,
+  row: 1,
+  x: 60,
+  y: 60,
+  size: 26,
+  speed: 220,
+  facing: "right",
 };
-
-// Active keyboard input state
-const keysPressed = new Set();
-let animationFrameId = null;
-let lastTimestamp = 0;
-
-function resetPlayerToStart() {
-  player.col = START_CELL.col;
-  player.row = START_CELL.row;
-  player.x = START_CELL.col * TILE_SIZE + TILE_SIZE / 2;
-  player.y = START_CELL.row * TILE_SIZE + TILE_SIZE / 2;
-  player.facing = "right";
-}
 
 // Game state
 const state = {
@@ -56,9 +255,29 @@ const state = {
   score: 0,
   region: "Europe",
   difficulty: "Easy",
+  collectedClues: new Set(),
+  reachedDestination: false,
 };
 
-// Resize canvas backing buffer to match its displayed CSS size and DPR for crisp rendering
+// Active keyboard input state
+const keysPressed = new Set();
+let animationFrameId = null;
+let lastTimestamp = 0;
+
+function getCurrentMaze() {
+  return MAZE_DATA[state.region] || MAZE_DATA.Europe;
+}
+
+function resetPlayerToStart() {
+  const maze = getCurrentMaze();
+  player.col = maze.start.col;
+  player.row = maze.start.row;
+  player.x = maze.start.col * TILE_SIZE + TILE_SIZE / 2;
+  player.y = maze.start.row * TILE_SIZE + TILE_SIZE / 2;
+  player.facing = "right";
+}
+
+// Resize canvas backing buffer to match its displayed CSS size and DPR
 function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();
   if (rect.width === 0 || rect.height === 0) return;
@@ -67,7 +286,6 @@ function resizeCanvas() {
   canvas.width = Math.round(rect.width * dpr);
   canvas.height = Math.round(rect.height * dpr);
 
-  // Scale drawing context so all coordinates stay in LOGICAL_WIDTH x LOGICAL_HEIGHT
   const scaleX = canvas.width / LOGICAL_WIDTH;
   const scaleY = canvas.height / LOGICAL_HEIGHT;
   ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
@@ -75,22 +293,50 @@ function resizeCanvas() {
   render();
 }
 
-// Draw subtle parchment map grid on the canvas
+// Check if a circle at (x, y) with radius collides with any wall tile or static obstacle
+function collidesWithWall(x, y, radius) {
+  const maze = getCurrentMaze();
+  const minCol = Math.floor((x - radius) / TILE_SIZE);
+  const maxCol = Math.floor((x + radius) / TILE_SIZE);
+  const minRow = Math.floor((y - radius) / TILE_SIZE);
+  const maxRow = Math.floor((y + radius) / TILE_SIZE);
+
+  for (let row = minRow; row <= maxRow; row++) {
+    for (let col = minCol; col <= maxCol; col++) {
+      if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return true;
+      if (maze.grid[row][col] !== 0) return true;
+    }
+  }
+
+  // Check static obstacles inside the maze
+  const obstacles = maze.obstacles || [];
+  for (const obs of obstacles) {
+    const ox = obs.col * TILE_SIZE + TILE_SIZE / 2;
+    const oy = obs.row * TILE_SIZE + TILE_SIZE / 2;
+    const obsRadius = 11;
+    if (Math.hypot(x - ox, y - oy) < radius + obsRadius) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+// Draw parchment map background with subtle grid
 function drawMapBackground() {
-  ctx.fillStyle = "#ebe1c8";
+  ctx.fillStyle = "#f2e8cf";
   ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-  ctx.strokeStyle = "rgba(139, 119, 82, 0.18)";
+  ctx.strokeStyle = "rgba(139, 119, 82, 0.16)";
   ctx.lineWidth = 1;
 
-  const gridSize = 40;
-  for (let x = 0; x <= LOGICAL_WIDTH; x += gridSize) {
+  for (let x = 0; x <= LOGICAL_WIDTH; x += TILE_SIZE) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, LOGICAL_HEIGHT);
     ctx.stroke();
   }
-  for (let y = 0; y <= LOGICAL_HEIGHT; y += gridSize) {
+  for (let y = 0; y <= LOGICAL_HEIGHT; y += TILE_SIZE) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(LOGICAL_WIDTH, y);
@@ -98,20 +344,170 @@ function drawMapBackground() {
   }
 }
 
-// Draw a visible marker at the maze starting point
-function drawStartMarker() {
-  const sx = START_CELL.col * TILE_SIZE;
-  const sy = START_CELL.row * TILE_SIZE;
+// Draw geography-based maze tiles (water borders & mountain walls)
+function drawMaze() {
+  const maze = getCurrentMaze();
 
-  ctx.fillStyle = "rgba(34, 122, 91, 0.18)";
-  ctx.fillRect(sx + 2, sy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  for (let row = 0; row < ROWS; row++) {
+    for (let col = 0; col < COLS; col++) {
+      const tile = maze.grid[row][col];
+      const x = col * TILE_SIZE;
+      const y = row * TILE_SIZE;
 
-  ctx.strokeStyle = "rgba(34, 122, 91, 0.6)";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(sx + 3, sy + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+      if (tile === 2) {
+        // Ocean / water border tile
+        ctx.fillStyle = "#1b4d63";
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+
+        // Subtle wave line
+        ctx.strokeStyle = "rgba(173, 216, 230, 0.25)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x + 6, y + TILE_SIZE / 2);
+        ctx.quadraticCurveTo(x + 14, y + TILE_SIZE / 2 - 4, x + 22, y + TILE_SIZE / 2);
+        ctx.quadraticCurveTo(x + 30, y + TILE_SIZE / 2 + 4, x + 36, y + TILE_SIZE / 2);
+        ctx.stroke();
+      } else if (tile === 1) {
+        // Mountain / terrain barrier tile
+        ctx.fillStyle = "#4f6d52";
+        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+
+        // Soft border bevel for clear path separation
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.12)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, TILE_SIZE - 1, TILE_SIZE - 1);
+
+        // Simple mountain peak icon
+        ctx.fillStyle = "#3c543e";
+        ctx.beginPath();
+        ctx.moveTo(x + 8, y + TILE_SIZE - 8);
+        ctx.lineTo(x + TILE_SIZE / 2, y + 10);
+        ctx.lineTo(x + TILE_SIZE - 8, y + TILE_SIZE - 8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Snow cap highlight
+        ctx.fillStyle = "rgba(248, 243, 230, 0.72)";
+        ctx.beginPath();
+        ctx.moveTo(x + TILE_SIZE / 2, y + 10);
+        ctx.lineTo(x + TILE_SIZE / 2 - 5, y + 18);
+        ctx.lineTo(x + TILE_SIZE / 2 + 5, y + 18);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+  }
 }
 
-// Draw the 2D explorer player sprite (centered at player.x, player.y)
+// Draw Start & Destination markers with readable labels
+function drawEndpoints() {
+  const maze = getCurrentMaze();
+
+  // Start Marker
+  const sx = maze.start.col * TILE_SIZE;
+  const sy = maze.start.row * TILE_SIZE;
+  ctx.fillStyle = "rgba(34, 122, 91, 0.22)";
+  ctx.fillRect(sx + 2, sy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  ctx.strokeStyle = "#227a5b";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(sx + 2, sy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+  drawTinyLabel(maze.start.label, sx + TILE_SIZE / 2, sy - 6, "#14533c");
+
+  // Destination Flag Marker
+  const dx = maze.destination.col * TILE_SIZE;
+  const dy = maze.destination.row * TILE_SIZE;
+  const cx = dx + TILE_SIZE / 2;
+  const cy = dy + TILE_SIZE / 2;
+
+  ctx.fillStyle = "rgba(217, 119, 6, 0.22)";
+  ctx.fillRect(dx + 2, dy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  ctx.strokeStyle = "#d97706";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(dx + 2, dy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+
+  // Flag pole & pennant
+  ctx.strokeStyle = "#1b2a34";
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(cx - 5, cy + 12);
+  ctx.lineTo(cx - 5, cy - 11);
+  ctx.stroke();
+
+  ctx.fillStyle = "#e63946";
+  ctx.beginPath();
+  ctx.moveTo(cx - 4, cy - 11);
+  ctx.lineTo(cx + 11, cy - 5);
+  ctx.lineTo(cx - 4, cy + 2);
+  ctx.closePath();
+  ctx.fill();
+
+  drawTinyLabel(maze.destination.label, cx, dy - 6, "#92400e");
+}
+
+// Draw country clue pins along the maze
+function drawClues() {
+  const maze = getCurrentMaze();
+
+  maze.clues.forEach((item, index) => {
+    const cx = item.col * TILE_SIZE + TILE_SIZE / 2;
+    const cy = item.row * TILE_SIZE + TILE_SIZE / 2;
+    const collected = state.collectedClues.has(index);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Outer halo
+    ctx.fillStyle = collected ? "rgba(34, 122, 91, 0.2)" : "rgba(230, 57, 70, 0.24)";
+    ctx.beginPath();
+    ctx.arc(0, 0, collected ? 10 : 12, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pin body
+    ctx.fillStyle = collected ? "#227a5b" : "#e63946";
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -1, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Center dot / checkmark dot
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(0, -1, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.restore();
+
+    drawTinyLabel(item.label, cx, item.row * TILE_SIZE - 5, collected ? "#14533c" : "#7f1d1d");
+  });
+}
+
+// Helper for crisp pill labels on map landmarks
+function drawTinyLabel(text, x, y, textColor) {
+  ctx.font = "bold 10px 'Segoe UI', system-ui, sans-serif";
+  const metrics = ctx.measureText(text);
+  const padX = 5;
+  const w = metrics.width + padX * 2;
+  const h = 15;
+  const rx = Math.max(4, Math.min(LOGICAL_WIDTH - w - 4, x - w / 2));
+  const ry = Math.max(2, y - h / 2);
+
+  ctx.fillStyle = "rgba(248, 243, 230, 0.92)";
+  ctx.strokeStyle = "rgba(27, 42, 52, 0.22)";
+  ctx.lineWidth = 1;
+  ctx.fillRect(rx, ry, w, h);
+  ctx.strokeRect(rx, ry, w, h);
+
+  ctx.fillStyle = textColor;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, rx + w / 2, ry + h / 2 + 0.5);
+  ctx.textBaseline = "alphabetic";
+}
+
+// Draw the 2D explorer player sprite
 function drawPlayer() {
   const { x, y, size } = player;
   const r = size / 2;
@@ -119,7 +515,7 @@ function drawPlayer() {
   ctx.save();
   ctx.translate(x, y);
 
-  // Subtle ground shadow for visibility
+  // Subtle ground shadow
   ctx.fillStyle = "rgba(11, 34, 48, 0.25)";
   ctx.beginPath();
   ctx.ellipse(0, r - 2, r * 0.78, r * 0.34, 0, 0, Math.PI * 2);
@@ -132,19 +528,19 @@ function drawPlayer() {
   ctx.arc(0, -1, r - 2, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Explorer jacket/body (teal)
+  // Explorer jacket/body
   ctx.fillStyle = "#227a5b";
   ctx.beginPath();
   ctx.arc(0, -1, r - 2.5, 0, Math.PI * 2);
   ctx.fill();
 
-  // Head (warm skin tone)
+  // Head
   ctx.fillStyle = "#f4cfa0";
   ctx.beginPath();
   ctx.arc(0, -4, r * 0.48, 0, Math.PI * 2);
   ctx.fill();
 
-  // Explorer hat brim & crown
+  // Explorer hat
   ctx.fillStyle = "#6b4226";
   ctx.beginPath();
   ctx.ellipse(0, -8.5, r * 0.66, r * 0.22, 0, 0, Math.PI * 2);
@@ -155,38 +551,108 @@ function drawPlayer() {
   ctx.arc(0, -9, r * 0.38, Math.PI, 0, false);
   ctx.fill();
 
-  // Simple eyes for clear front-facing readability
+  // Eyes
   ctx.fillStyle = "#1b2a34";
   ctx.beginPath();
-  ctx.arc(-2.5, -3.5, 1.4, 0, Math.PI * 2);
-  ctx.arc(2.5, -3.5, 1.4, 0, Math.PI * 2);
+  ctx.arc(-2.5, -3.5, 1.35, 0, Math.PI * 2);
+  ctx.arc(2.5, -3.5, 1.35, 0, Math.PI * 2);
   ctx.fill();
 
-  // Tiny gold compass badge on chest
+  // Tiny gold compass badge
   ctx.fillStyle = "#f4c430";
   ctx.beginPath();
-  ctx.arc(0, 5.5, 2.4, 0, Math.PI * 2);
+  ctx.arc(0, 5.2, 2.2, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.restore();
 }
 
+// Draw static geography obstacles (boulders & pine trees) inside the maze
+function drawObstacles() {
+  const maze = getCurrentMaze();
+  const obstacles = maze.obstacles || [];
+
+  obstacles.forEach((obs) => {
+    const cx = obs.col * TILE_SIZE + TILE_SIZE / 2;
+    const cy = obs.row * TILE_SIZE + TILE_SIZE / 2;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    // Ground shadow
+    ctx.fillStyle = "rgba(11, 34, 48, 0.22)";
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 12, 4.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (obs.type === "rock") {
+      // Boulder obstacle
+      ctx.fillStyle = "#6c757d";
+      ctx.beginPath();
+      ctx.moveTo(-12, 8);
+      ctx.lineTo(-9, -6);
+      ctx.lineTo(1, -11);
+      ctx.lineTo(11, -5);
+      ctx.lineTo(12, 8);
+      ctx.closePath();
+      ctx.fill();
+
+      // Highlight facet
+      ctx.fillStyle = "#adb5bd";
+      ctx.beginPath();
+      ctx.moveTo(-8, -5);
+      ctx.lineTo(1, -11);
+      ctx.lineTo(4, -2);
+      ctx.lineTo(-4, 2);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = "#495057";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(-12, 8);
+      ctx.lineTo(-9, -6);
+      ctx.lineTo(1, -11);
+      ctx.lineTo(11, -5);
+      ctx.lineTo(12, 8);
+      ctx.closePath();
+      ctx.stroke();
+    } else {
+      // Pine tree obstacle
+      ctx.fillStyle = "#6b4226";
+      ctx.fillRect(-3, 2, 6, 9);
+
+      ctx.fillStyle = "#2d6a4f";
+      ctx.beginPath();
+      ctx.moveTo(-12, 4);
+      ctx.lineTo(0, -10);
+      ctx.lineTo(12, 4);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#40916c";
+      ctx.beginPath();
+      ctx.moveTo(-9, -2);
+      ctx.lineTo(0, -14);
+      ctx.lineTo(9, -2);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    ctx.restore();
+  });
+}
+
 // Render canvas contents
 function render() {
   drawMapBackground();
+  drawMaze();
 
   if (state.screen === "playing") {
-    drawStartMarker();
+    drawEndpoints();
+    drawObstacles();
+    drawClues();
     drawPlayer();
-
-    ctx.fillStyle = "#1b2a34";
-    ctx.font = "bold 20px 'Segoe UI', system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(
-      `${state.region} Maze (${state.difficulty})`,
-      LOGICAL_WIDTH / 2,
-      LOGICAL_HEIGHT - 28
-    );
   }
 }
 
@@ -196,20 +662,94 @@ function updateHUD() {
   difficultyDisplay.textContent = state.difficulty;
 }
 
-function selectLevel(card) {
-  levelCards.forEach((c) => {
-    c.classList.remove("active");
-    c.setAttribute("aria-pressed", "false");
-  });
-  card.classList.add("active");
-  card.setAttribute("aria-pressed", "true");
-
-  state.region = card.dataset.region;
-  state.difficulty = card.dataset.difficulty;
-  updateHUD();
+function isModalOpen() {
+  return (
+    !instructionsModal.classList.contains("hidden") ||
+    !questionModal.classList.contains("hidden")
+  );
 }
 
-// Update player position based on held movement keys
+function openQuestionModal(item) {
+  keysPressed.clear();
+  questionBadge.textContent = `Map Clue · ${item.label}`;
+  questionTitle.textContent = "Identify the Country";
+  questionClue.textContent = item.clue;
+  questionPrompt.textContent = item.question;
+  questionFeedback.textContent = "";
+  questionFeedback.className = "question-feedback hidden";
+  continueBtn.classList.add("hidden");
+
+  optionsGrid.innerHTML = "";
+  item.options.forEach((opt) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "option-btn";
+    btn.textContent = opt;
+    btn.addEventListener("click", () => handleAnswer(btn, opt, item));
+    optionsGrid.appendChild(btn);
+  });
+
+  questionModal.classList.remove("hidden");
+}
+
+function handleAnswer(selectedBtn, selectedOption, item) {
+  const buttons = optionsGrid.querySelectorAll(".option-btn");
+  buttons.forEach((btn) => {
+    btn.disabled = true;
+    if (btn.textContent === item.answer) {
+      btn.classList.add("correct");
+    }
+  });
+
+  if (selectedOption === item.answer) {
+    state.score += 150;
+    questionFeedback.textContent = `Correct! ${item.label} is in ${item.answer}. (+150 pts)`;
+    questionFeedback.className = "question-feedback success";
+    clueText.textContent = `Correct! ${item.label} → ${item.answer}. Keep heading to the destination flag!`;
+  } else {
+    selectedBtn.classList.add("wrong");
+    state.score += 50;
+    questionFeedback.textContent = `Good try! The correct answer is ${item.answer}. (+50 pts for exploring)`;
+    questionFeedback.className = "question-feedback error";
+    clueText.textContent = `Hint learned: ${item.label} → ${item.answer}. Keep exploring!`;
+  }
+
+  updateHUD();
+  continueBtn.classList.remove("hidden");
+}
+
+function closeQuestionModal() {
+  questionModal.classList.add("hidden");
+}
+
+function checkInteractions() {
+  const maze = getCurrentMaze();
+
+  // Check country clue pins
+  maze.clues.forEach((item, index) => {
+    if (state.collectedClues.has(index)) return;
+    const cx = item.col * TILE_SIZE + TILE_SIZE / 2;
+    const cy = item.row * TILE_SIZE + TILE_SIZE / 2;
+    if (Math.hypot(player.x - cx, player.y - cy) < TILE_SIZE * 0.6) {
+      state.collectedClues.add(index);
+      openQuestionModal(item);
+    }
+  });
+
+  // Check destination reached
+  if (!state.reachedDestination) {
+    const dx = maze.destination.col * TILE_SIZE + TILE_SIZE / 2;
+    const dy = maze.destination.row * TILE_SIZE + TILE_SIZE / 2;
+    if (Math.hypot(player.x - dx, player.y - dy) < TILE_SIZE * 0.6) {
+      state.reachedDestination = true;
+      state.score += 250;
+      clueText.textContent = `Destination reached: ${maze.destination.label}! (+250 pts) Pick another region from Menu.`;
+      updateHUD();
+    }
+  }
+}
+
+// Update player position with smooth wall sliding
 function updatePlayer(dt) {
   let dx = 0;
   let dy = 0;
@@ -221,26 +761,35 @@ function updatePlayer(dt) {
 
   if (dx === 0 && dy === 0) return;
 
-  // Normalize diagonal movement so speed stays consistent
   const length = Math.hypot(dx, dy);
   dx /= length;
   dy /= length;
 
-  // Update facing direction
   if (Math.abs(dx) >= Math.abs(dy)) {
     player.facing = dx > 0 ? "right" : "left";
   } else {
     player.facing = dy > 0 ? "down" : "up";
   }
 
-  // Move and clamp within game boundaries
-  const radius = player.size / 2;
-  player.x = Math.max(radius, Math.min(LOGICAL_WIDTH - radius, player.x + dx * player.speed * dt));
-  player.y = Math.max(radius, Math.min(LOGICAL_HEIGHT - radius, player.y + dy * player.speed * dt));
+  const radius = player.size / 2 - 2;
+  const moveX = dx * player.speed * dt;
+  const moveY = dy * player.speed * dt;
 
-  // Keep grid coordinates in sync
+  // Separate X and Y checks allow smooth sliding along walls
+  const nextX = Math.max(radius, Math.min(LOGICAL_WIDTH - radius, player.x + moveX));
+  if (!collidesWithWall(nextX, player.y, radius)) {
+    player.x = nextX;
+  }
+
+  const nextY = Math.max(radius, Math.min(LOGICAL_HEIGHT - radius, player.y + moveY));
+  if (!collidesWithWall(player.x, nextY, radius)) {
+    player.y = nextY;
+  }
+
   player.col = Math.floor(player.x / TILE_SIZE);
   player.row = Math.floor(player.y / TILE_SIZE);
+
+  checkInteractions();
 }
 
 // Smooth game loop using requestAnimationFrame and delta time
@@ -254,8 +803,7 @@ function gameLoop(timestamp) {
   const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
   lastTimestamp = timestamp;
 
-  // Pause movement while instructions modal is open
-  if (instructionsModal.classList.contains("hidden")) {
+  if (!isModalOpen()) {
     updatePlayer(dt);
   }
 
@@ -277,13 +825,33 @@ function stopLoop() {
   keysPressed.clear();
 }
 
+function selectLevel(card) {
+  levelCards.forEach((c) => {
+    c.classList.remove("active");
+    c.setAttribute("aria-pressed", "false");
+  });
+  card.classList.add("active");
+  card.setAttribute("aria-pressed", "true");
+
+  state.region = card.dataset.region;
+  state.difficulty = card.dataset.difficulty;
+  updateHUD();
+  render();
+}
+
 function startGame() {
+  const maze = getCurrentMaze();
   state.screen = "playing";
   state.score = 0;
+  state.collectedClues.clear();
+  state.reachedDestination = false;
   resetPlayerToStart();
+
+  clueText.textContent = `Start: ${maze.start.label} → Destination: ${maze.destination.label}. Collect pins for country clues!`;
   startScreen.classList.add("hidden");
   instructionsModal.classList.add("hidden");
   hud.classList.remove("hidden");
+  clueBar.classList.remove("hidden");
   updateHUD();
   resizeCanvas();
   startLoop();
@@ -295,6 +863,7 @@ function showMenu() {
   startScreen.classList.remove("hidden");
   instructionsModal.classList.add("hidden");
   hud.classList.add("hidden");
+  clueBar.classList.add("hidden");
   resizeCanvas();
 }
 
@@ -317,15 +886,14 @@ menuBtn.addEventListener("click", showMenu);
 instructionsBtn.addEventListener("click", openInstructions);
 hudInstructionsBtn.addEventListener("click", openInstructions);
 closeInstructionsBtn.addEventListener("click", closeInstructions);
+continueBtn.addEventListener("click", closeQuestionModal);
 
-// Close instructions modal when clicking outside the card
 instructionsModal.addEventListener("click", (event) => {
   if (event.target === instructionsModal) {
     closeInstructions();
   }
 });
 
-// Keyboard movement & modal controls
 const MOVEMENT_KEYS = new Set([
   "ArrowUp",
   "ArrowDown",
@@ -344,7 +912,7 @@ document.addEventListener("keydown", (event) => {
   }
 
   if (MOVEMENT_KEYS.has(event.code)) {
-    if (state.screen === "playing" && instructionsModal.classList.contains("hidden")) {
+    if (state.screen === "playing" && !isModalOpen()) {
       event.preventDefault();
       keysPressed.add(event.code);
     }
@@ -355,12 +923,10 @@ document.addEventListener("keyup", (event) => {
   keysPressed.delete(event.code);
 });
 
-// Clear held keys if window loses focus so movement never gets stuck
 window.addEventListener("blur", () => {
   keysPressed.clear();
 });
 
-// Keep canvas sharp and properly sized on window resize
 window.addEventListener("resize", resizeCanvas);
 
 // Initial setup

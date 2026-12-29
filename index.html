@@ -156,7 +156,28 @@
           </button>
         </div>
       </section>
+
+      <!-- Geography Question Modal -->
+      <section class="overlay hidden" id="question-modal" role="dialog" aria-modal="true" aria-labelledby="question-title">
+        <div class="card question-card">
+          <div class="badge" id="question-badge">Map Clue</div>
+          <h2 class="modal-title" id="question-title">Identify the Country</h2>
+          <p class="question-clue" id="question-clue"></p>
+          <p class="question-prompt" id="question-prompt"></p>
+          <div class="options-grid" id="options-grid"></div>
+          <p class="question-feedback hidden" id="question-feedback"></p>
+          <button class="btn btn-primary hidden" id="continue-btn" type="button">
+            Continue Exploring
+          </button>
+        </div>
+      </section>
     </main>
+
+    <!-- Geography Clue & Destination Bar (visible during gameplay) -->
+    <footer class="clue-bar hidden" id="clue-bar">
+      <span class="clue-icon" aria-hidden="true">📌</span>
+      <span class="clue-text" id="clue-text">Collect map pins to reveal country clues and reach the destination flag!</span>
+    </footer>
   </div>
 
   <script src="game.js"></script>
