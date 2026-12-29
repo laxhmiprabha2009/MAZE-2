@@ -156,6 +156,10 @@ body {
   color: var(--text-dark);
 }
 
+.hud-value.timer-low {
+  color: #dc2626;
+}
+
 /* Game Screen */
 .game-screen {
   position: relative;
@@ -525,6 +529,18 @@ kbd {
 
 .question-feedback.error {
   color: #991b1b;
+}
+
+/* Result Modal */
+.result-card {
+  max-width: 440px;
+}
+
+.result-summary {
+  font-size: 0.96rem;
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin-bottom: 22px;
 }
 
 /* Clue Bar */

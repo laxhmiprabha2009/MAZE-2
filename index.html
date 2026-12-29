@@ -44,6 +44,10 @@
           <span class="hud-label">Score</span>
           <span class="hud-value" id="score-display">0</span>
         </div>
+        <div class="hud-item">
+          <span class="hud-label">Time Left</span>
+          <span class="hud-value" id="timer-display">01:30</span>
+        </div>
       </div>
       <div class="hud-actions">
         <button class="btn btn-ghost btn-small" id="hud-instructions-btn" type="button">?</button>
@@ -169,6 +173,23 @@
           <button class="btn btn-primary hidden" id="continue-btn" type="button">
             Continue Exploring
           </button>
+        </div>
+      </section>
+
+      <!-- Win / Lose Result Modal -->
+      <section class="overlay hidden" id="result-modal" role="dialog" aria-modal="true" aria-labelledby="result-title">
+        <div class="card result-card">
+          <div class="badge" id="result-badge">Level Complete</div>
+          <h2 class="modal-title" id="result-title">You Won!</h2>
+          <p class="result-summary" id="result-summary"></p>
+          <div class="action-row">
+            <button class="btn btn-primary" id="retry-btn" type="button">
+              Play Again
+            </button>
+            <button class="btn btn-outline" id="result-menu-btn" type="button">
+              Back to Menu
+            </button>
+          </div>
         </div>
       </section>
     </main>

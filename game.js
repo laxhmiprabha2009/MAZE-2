@@ -24,9 +24,17 @@ const closeInstructionsBtn = document.getElementById("close-instructions-btn");
 const menuBtn = document.getElementById("menu-btn");
 
 const scoreDisplay = document.getElementById("score-display");
+const timerDisplay = document.getElementById("timer-display");
 const regionDisplay = document.getElementById("region-display");
 const difficultyDisplay = document.getElementById("difficulty-display");
 const levelCards = document.querySelectorAll(".level-card");
+
+const resultModal = document.getElementById("result-modal");
+const resultBadge = document.getElementById("result-badge");
+const resultTitle = document.getElementById("result-title");
+const resultSummary = document.getElementById("result-summary");
+const retryBtn = document.getElementById("retry-btn");
+const resultMenuBtn = document.getElementById("result-menu-btn");
 
 // Fixed logical canvas dimensions (20 x 14 grid)
 const LOGICAL_WIDTH = 800;
@@ -318,15 +326,34 @@ const player = {
   facing: "right",
 };
 
+// Unified scoring rules across all three levels
+const SCORING = {
+  CORRECT_CLUE: 150,
+  EXPLORE_CLUE: 50,
+  TARGET_REACHED: 250,
+  ALL_CLUES_BONUS: 200,
+  CLEAN_NAV_BONUS: 150,
+  HAZARD_PENALTY: 50,
+};
+
+const LEVEL_TIME_LIMITS = {
+  Europe: 90,
+  Asia: 120,
+  World: 150,
+};
+
 // Game state
 const state = {
   screen: "menu", // "menu" | "playing"
   score: 0,
+  timeLeft: 90,
   region: "Europe",
   difficulty: "Easy",
   collectedClues: new Set(),
   completedTargets: new Set(),
+  hazardHits: 0,
   reachedDestination: false,
+  gameOver: false,
 };
 
 // Active keyboard input state
@@ -830,17 +857,37 @@ function render() {
   }
 }
 
+function formatTime(seconds) {
+  const s = Math.max(0, Math.ceil(seconds));
+  const mins = Math.floor(s / 60);
+  const secs = s % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
 function updateHUD() {
   scoreDisplay.textContent = state.score;
   regionDisplay.textContent = state.region;
   difficultyDisplay.textContent = state.difficulty;
+  timerDisplay.textContent = formatTime(state.timeLeft);
+  timerDisplay.classList.toggle("timer-low", state.timeLeft <= 15);
 }
 
 function isModalOpen() {
   return (
     !instructionsModal.classList.contains("hidden") ||
-    !questionModal.classList.contains("hidden")
+    !questionModal.classList.contains("hidden") ||
+    !resultModal.classList.contains("hidden")
   );
+}
+
+function showResultModal(won, summaryText) {
+  state.gameOver = true;
+  keysPressed.clear();
+  resultBadge.textContent = won ? "Level Complete" : "Time's Up";
+  resultTitle.textContent = won ? "You Won!" : "Level Failed";
+  resultSummary.textContent = summaryText;
+  retryBtn.textContent = won ? "Play Again" : "Retry Level";
+  resultModal.classList.remove("hidden");
 }
 
 function openQuestionModal(item) {
@@ -918,7 +965,7 @@ function checkInteractions() {
     const dy = target.row * TILE_SIZE + TILE_SIZE / 2;
     if (Math.hypot(player.x - dx, player.y - dy) < TILE_SIZE * 0.6) {
       state.completedTargets.add(target.id);
-      state.score += 250;
+      state.score += SCORING.TARGET_REACHED;
 
       const statusList = targets
         .map((t) => `${state.completedTargets.has(t.id) ? "✓" : "○"} ${t.label}`)
@@ -926,9 +973,27 @@ function checkInteractions() {
 
       if (state.completedTargets.size === targets.length) {
         state.reachedDestination = true;
-        clueText.textContent = `All targets reached! [${statusList}] (+250 pts) Pick another level from Menu.`;
+        const bonuses = [];
+
+        if (state.hazardHits === 0) {
+          state.score += SCORING.CLEAN_NAV_BONUS;
+          bonuses.push(`Clean Navigation +${SCORING.CLEAN_NAV_BONUS}`);
+        }
+        if (state.collectedClues.size === maze.clues.length) {
+          state.score += SCORING.ALL_CLUES_BONUS;
+          bonuses.push(`All Clues +${SCORING.ALL_CLUES_BONUS}`);
+        }
+
+        const bonusText = bonuses.length > 0 ? ` · Bonuses: ${bonuses.join(", ")}` : "";
+        clueText.textContent = `Level Complete! [${statusList}] (+${SCORING.TARGET_REACHED} pts${bonusText}) Total: ${state.score} pts`;
+        updateHUD();
+        showResultModal(
+          true,
+          `You reached ${targets.map((t) => t.label).join(" & ")} with ${formatTime(state.timeLeft)} remaining! Final Score: ${state.score} pts.`
+        );
+        return;
       } else {
-        clueText.textContent = `Target reached: ${target.label}! (+250 pts)  Status: ${statusList}`;
+        clueText.textContent = `Target reached: ${target.label}! (+${SCORING.TARGET_REACHED} pts)  Status: ${statusList}`;
       }
       updateHUD();
     }
@@ -945,10 +1010,11 @@ function checkHazardCollision() {
     const hitDistance = player.size / 2 + 10; // player radius + hazard radius
     if (Math.hypot(player.x - h.x, player.y - h.y) < hitDistance) {
       hazardCooldown = 1.2;
-      state.score = Math.max(0, state.score - 50);
+      state.hazardHits += 1;
+      state.score = Math.max(0, state.score - SCORING.HAZARD_PENALTY);
       resetPlayerToStart();
       clueText.textContent =
-        "⚠ Hit a moving hazard! Sent back to start (-50 pts). Watch the dashed patrol paths!";
+        `⚠ Hit a moving hazard! Sent back to start (-${SCORING.HAZARD_PENALTY} pts). Watch the dashed patrol paths!`;
       updateHUD();
       break;
     }
@@ -1012,7 +1078,20 @@ function gameLoop(timestamp) {
   const dt = Math.min((timestamp - lastTimestamp) / 1000, 0.05);
   lastTimestamp = timestamp;
 
-  if (!isModalOpen()) {
+  if (!isModalOpen() && !state.gameOver) {
+    state.timeLeft = Math.max(0, state.timeLeft - dt);
+    updateHUD();
+
+    if (state.timeLeft <= 0) {
+      showResultModal(
+        false,
+        `Time ran out in ${state.region} (${state.difficulty})! Final Score: ${state.score} pts.`
+      );
+      render();
+      animationFrameId = requestAnimationFrame(gameLoop);
+      return;
+    }
+
     updateHazards(dt);
     updatePlayer(dt);
     checkHazardCollision();
@@ -1054,9 +1133,12 @@ function startGame() {
   const maze = getCurrentMaze();
   state.screen = "playing";
   state.score = 0;
+  state.timeLeft = LEVEL_TIME_LIMITS[state.region] || 90;
   state.collectedClues.clear();
   state.completedTargets.clear();
+  state.hazardHits = 0;
   state.reachedDestination = false;
+  state.gameOver = false;
   resetPlayerToStart();
   initHazards();
 
@@ -1065,6 +1147,8 @@ function startGame() {
     : `Start: ${maze.start.label} → Destination: ${maze.destination.label}. Collect pins for country clues!`;
   startScreen.classList.add("hidden");
   instructionsModal.classList.add("hidden");
+  questionModal.classList.add("hidden");
+  resultModal.classList.add("hidden");
   hud.classList.remove("hidden");
   clueBar.classList.remove("hidden");
   updateHUD();
@@ -1077,6 +1161,8 @@ function showMenu() {
   stopLoop();
   startScreen.classList.remove("hidden");
   instructionsModal.classList.add("hidden");
+  questionModal.classList.add("hidden");
+  resultModal.classList.add("hidden");
   hud.classList.add("hidden");
   clueBar.classList.add("hidden");
   resizeCanvas();
@@ -1102,6 +1188,8 @@ instructionsBtn.addEventListener("click", openInstructions);
 hudInstructionsBtn.addEventListener("click", openInstructions);
 closeInstructionsBtn.addEventListener("click", closeInstructions);
 continueBtn.addEventListener("click", closeQuestionModal);
+retryBtn.addEventListener("click", startGame);
+resultMenuBtn.addEventListener("click", showMenu);
 
 instructionsModal.addEventListener("click", (event) => {
   if (event.target === instructionsModal) {
