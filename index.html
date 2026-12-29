@@ -7,18 +7,48 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
+  <!-- Decorative Geography Background -->
+  <div class="bg-decor" aria-hidden="true">
+    <div class="lat-lon-grid"></div>
+    <svg class="contour-lines" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+      <path d="M-50,180 C180,100 320,260 560,190 C780,120 960,290 1250,160" />
+      <path d="M-50,320 C210,240 390,410 620,310 C860,210 1000,390 1250,290" />
+      <path d="M-50,510 C190,420 420,590 670,480 C900,380 1040,560 1250,470" />
+      <path d="M-50,670 C240,580 410,740 700,640 C930,560 1070,710 1250,620" />
+      <circle cx="960" cy="180" r="110" />
+      <circle cx="960" cy="180" r="165" />
+      <circle cx="190" cy="610" r="120" />
+      <circle cx="190" cy="610" r="180" />
+    </svg>
+    <div class="compass-watermark">
+      <span class="dir dir-n">N</span>
+      <span class="dir dir-s">S</span>
+      <span class="dir dir-e">E</span>
+      <span class="dir dir-w">W</span>
+    </div>
+  </div>
+
   <div class="game-wrapper">
     <!-- Top HUD (visible during gameplay) -->
     <header class="hud hidden" id="hud">
-      <div class="hud-item">
-        <span class="hud-label">Region</span>
-        <span class="hud-value" id="region-display">World Map</span>
+      <div class="hud-group">
+        <div class="hud-item">
+          <span class="hud-label">Region</span>
+          <span class="hud-value" id="region-display">Europe</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Difficulty</span>
+          <span class="hud-value" id="difficulty-display">Easy</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Score</span>
+          <span class="hud-value" id="score-display">0</span>
+        </div>
       </div>
-      <div class="hud-item">
-        <span class="hud-label">Score</span>
-        <span class="hud-value" id="score-display">0</span>
+      <div class="hud-actions">
+        <button class="btn btn-ghost btn-small" id="hud-instructions-btn" type="button">?</button>
+        <button class="btn btn-secondary btn-small" id="menu-btn" type="button">Menu</button>
       </div>
-      <button class="btn btn-small" id="menu-btn" type="button">Menu</button>
     </header>
 
     <!-- Main Game Area -->
@@ -27,14 +57,102 @@
 
       <!-- Start Screen Overlay -->
       <section class="overlay" id="start-screen">
-        <div class="card">
-          <div class="compass-icon" aria-hidden="true">🧭</div>
-          <h1 class="game-title">Geography Maze</h1>
+        <div class="card menu-card">
+          <div class="badge">Explorer's Edition</div>
+          <div class="title-row">
+            <span class="compass-icon" aria-hidden="true">🧭</span>
+            <h1 class="game-title">Geography Maze</h1>
+          </div>
           <p class="game-subtitle">
-            Navigate the map, discover landmarks, and answer geography clues to reach the exit!
+            Chart your path across the map, uncover famous landmarks, and solve geography clues to reach the destination.
           </p>
-          <button class="btn btn-primary" id="start-btn" type="button">
-            Start Game
+
+          <!-- Level Selection Section -->
+          <div class="level-section">
+            <h2 class="section-heading">Select Region &amp; Level</h2>
+            <div class="level-grid" role="radiogroup" aria-label="Select Level">
+              <button
+                class="level-card active"
+                type="button"
+                data-region="Europe"
+                data-difficulty="Easy"
+                aria-pressed="true"
+              >
+                <span class="level-emoji" aria-hidden="true">🏰</span>
+                <span class="level-name">Europe</span>
+                <span class="level-tag easy">Easy</span>
+              </button>
+
+              <button
+                class="level-card"
+                type="button"
+                data-region="Asia"
+                data-difficulty="Medium"
+                aria-pressed="false"
+              >
+                <span class="level-emoji" aria-hidden="true">🗻</span>
+                <span class="level-name">Asia</span>
+                <span class="level-tag medium">Medium</span>
+              </button>
+
+              <button
+                class="level-card"
+                type="button"
+                data-region="World"
+                data-difficulty="Hard"
+                aria-pressed="false"
+              >
+                <span class="level-emoji" aria-hidden="true">🌍</span>
+                <span class="level-name">World</span>
+                <span class="level-tag hard">Hard</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="action-row">
+            <button class="btn btn-primary" id="start-btn" type="button">
+              Start Adventure
+            </button>
+            <button class="btn btn-outline" id="instructions-btn" type="button">
+              Instructions
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Instructions Modal -->
+      <section class="overlay hidden" id="instructions-modal" role="dialog" aria-modal="true" aria-labelledby="instructions-title">
+        <div class="card instructions-card">
+          <h2 class="modal-title" id="instructions-title">How to Play</h2>
+          <ul class="instructions-list">
+            <li>
+              <span class="step-icon" aria-hidden="true">⌨️</span>
+              <div>
+                <strong>Move Your Explorer:</strong> Use <kbd>Arrow Keys</kbd> or <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> to navigate through the maze.
+              </div>
+            </li>
+            <li>
+              <span class="step-icon" aria-hidden="true">📍</span>
+              <div>
+                <strong>Discover Landmarks:</strong> Collect glowing pins along the route to unlock geography clues and earn bonus points.
+              </div>
+            </li>
+            <li>
+              <span class="step-icon" aria-hidden="true">🏁</span>
+              <div>
+                <strong>Reach the Exit:</strong> Find the destination flag before time runs out to complete the region!
+              </div>
+            </li>
+            <li>
+              <span class="step-icon" aria-hidden="true">🗺️</span>
+              <div>
+                <strong>Choose Your Challenge:</strong> Start with <em>Europe (Easy)</em> or jump into <em>Asia (Medium)</em> and <em>World (Hard)</em>.
+              </div>
+            </li>
+          </ul>
+          <button class="btn btn-primary" id="close-instructions-btn" type="button">
+            Got It
           </button>
         </div>
       </section>
