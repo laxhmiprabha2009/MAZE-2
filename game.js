@@ -1,4 +1,4 @@
-// 2D Geography Maze Game — Interface & State Controller
+// 2D Geography Maze Game — Single-Screen Responsive Canvas Controller
 
 const canvas = document.getElementById("game-canvas");
 const ctx = canvas.getContext("2d");
@@ -18,6 +18,10 @@ const regionDisplay = document.getElementById("region-display");
 const difficultyDisplay = document.getElementById("difficulty-display");
 const levelCards = document.querySelectorAll(".level-card");
 
+// Fixed logical canvas dimensions (all game math uses this coordinate space)
+const LOGICAL_WIDTH = 800;
+const LOGICAL_HEIGHT = 560;
+
 // Game state
 const state = {
   screen: "menu", // "menu" | "playing"
@@ -26,25 +30,42 @@ const state = {
   difficulty: "Easy",
 };
 
+// Resize canvas backing buffer to match its displayed CSS size and DPR for crisp rendering
+function resizeCanvas() {
+  const rect = canvas.getBoundingClientRect();
+  if (rect.width === 0 || rect.height === 0) return;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+
+  // Scale drawing context so all coordinates stay in LOGICAL_WIDTH x LOGICAL_HEIGHT
+  const scaleX = canvas.width / LOGICAL_WIDTH;
+  const scaleY = canvas.height / LOGICAL_HEIGHT;
+  ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+
+  render();
+}
+
 // Draw subtle parchment map grid on the canvas
 function drawMapBackground() {
   ctx.fillStyle = "#ebe1c8";
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
   ctx.strokeStyle = "rgba(139, 119, 82, 0.18)";
   ctx.lineWidth = 1;
 
   const gridSize = 40;
-  for (let x = 0; x <= canvas.width; x += gridSize) {
+  for (let x = 0; x <= LOGICAL_WIDTH; x += gridSize) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
-    ctx.lineTo(x, canvas.height);
+    ctx.lineTo(x, LOGICAL_HEIGHT);
     ctx.stroke();
   }
-  for (let y = 0; y <= canvas.height; y += gridSize) {
+  for (let y = 0; y <= LOGICAL_HEIGHT; y += gridSize) {
     ctx.beginPath();
     ctx.moveTo(0, y);
-    ctx.lineTo(canvas.width, y);
+    ctx.lineTo(LOGICAL_WIDTH, y);
     ctx.stroke();
   }
 }
@@ -59,16 +80,16 @@ function render() {
     ctx.textAlign = "center";
     ctx.fillText(
       `${state.region} Maze (${state.difficulty})`,
-      canvas.width / 2,
-      canvas.height / 2 - 14
+      LOGICAL_WIDTH / 2,
+      LOGICAL_HEIGHT / 2 - 14
     );
 
     ctx.fillStyle = "#52626e";
     ctx.font = "16px 'Segoe UI', system-ui, sans-serif";
     ctx.fillText(
       "Maze layout and player movement will be loaded here!",
-      canvas.width / 2,
-      canvas.height / 2 + 20
+      LOGICAL_WIDTH / 2,
+      LOGICAL_HEIGHT / 2 + 20
     );
   }
 }
@@ -99,7 +120,7 @@ function startGame() {
   instructionsModal.classList.add("hidden");
   hud.classList.remove("hidden");
   updateHUD();
-  render();
+  resizeCanvas();
 }
 
 function showMenu() {
@@ -107,7 +128,7 @@ function showMenu() {
   startScreen.classList.remove("hidden");
   instructionsModal.classList.add("hidden");
   hud.classList.add("hidden");
-  render();
+  resizeCanvas();
 }
 
 function openInstructions() {
@@ -143,6 +164,9 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-// Initial render
+// Keep canvas sharp and properly sized on window resize
+window.addEventListener("resize", resizeCanvas);
+
+// Initial setup
 updateHUD();
-render();
+resizeCanvas();
