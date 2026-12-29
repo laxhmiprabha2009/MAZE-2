@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2D Geography Maze Game</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-wrapper">
+    <!-- Top HUD (visible during gameplay) -->
+    <header class="hud hidden" id="hud">
+      <div class="hud-item">
+        <span class="hud-label">Region</span>
+        <span class="hud-value" id="region-display">World Map</span>
+      </div>
+      <div class="hud-item">
+        <span class="hud-label">Score</span>
+        <span class="hud-value" id="score-display">0</span>
+      </div>
+      <button class="btn btn-small" id="menu-btn" type="button">Menu</button>
+    </header>
+
+    <!-- Main Game Area -->
+    <main class="game-screen">
+      <canvas id="game-canvas" width="800" height="560"></canvas>
+
+      <!-- Start Screen Overlay -->
+      <section class="overlay" id="start-screen">
+        <div class="card">
+          <div class="compass-icon" aria-hidden="true">🧭</div>
+          <h1 class="game-title">Geography Maze</h1>
+          <p class="game-subtitle">
+            Navigate the map, discover landmarks, and answer geography clues to reach the exit!
+          </p>
+          <button class="btn btn-primary" id="start-btn" type="button">
+            Start Game
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
