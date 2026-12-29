@@ -198,8 +198,8 @@ const MAZE_DATA = {
     ],
   },
   World: {
-    // Level 3: Challenging maze, advanced geography clues, extra obstacles & patrolling hazards
-    objective: "Solve all 4 advanced world clues, dodge moving hazards, and reach Sydney!",
+    // Level 3: Challenging maze, precision navigation, advanced geography clues & hazards
+    objective: "Precision Mode: Solve all 4 world clues carefully through narrow paths and reach Sydney!",
     start: { col: 1, row: 1, label: "New York" },
     destination: { col: 18, row: 12, label: "Sydney" },
     grid: [
@@ -956,9 +956,12 @@ function updatePlayer(dt) {
     player.facing = dy > 0 ? "down" : "up";
   }
 
-  const radius = player.size / 2 - 2;
-  const moveX = dx * player.speed * dt;
-  const moveY = dy * player.speed * dt;
+  // Level 3 uses precision navigation speed and tighter hitbox for narrow corridors
+  const isPrecision = state.region === "World";
+  const activeSpeed = isPrecision ? 165 : player.speed;
+  const radius = isPrecision ? player.size / 2 - 1 : player.size / 2 - 2;
+  const moveX = dx * activeSpeed * dt;
+  const moveY = dy * activeSpeed * dt;
 
   // Separate X and Y checks allow smooth sliding along walls
   const nextX = Math.max(radius, Math.min(LOGICAL_WIDTH - radius, player.x + moveX));
