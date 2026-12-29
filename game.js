@@ -272,11 +272,27 @@ const MAZE_DATA = {
     ],
     hazards: [
       {
-        speed: 120,
+        speed: 115,
         path: [
           { col: 1, row: 5 },
           { col: 7, row: 5 },
           { col: 1, row: 5 },
+        ],
+      },
+      {
+        speed: 125,
+        path: [
+          { col: 13, row: 5 },
+          { col: 18, row: 5 },
+          { col: 13, row: 5 },
+        ],
+      },
+      {
+        speed: 110,
+        path: [
+          { col: 6, row: 9 },
+          { col: 1, row: 9 },
+          { col: 6, row: 9 },
         ],
       },
       {
