@@ -198,10 +198,15 @@ const MAZE_DATA = {
     ],
   },
   World: {
-    // Level 3: Challenging maze, precision navigation, advanced geography clues & hazards
-    objective: "Precision Mode: Solve all 4 world clues carefully through narrow paths and reach Sydney!",
+    // Level 3: Challenging maze, precision navigation, 3 required destinations & hazards
+    objective: "Precision Mode: Reach ALL 3 targets — Rio, Cairo, and Sydney!",
     start: { col: 1, row: 1, label: "New York" },
     destination: { col: 18, row: 12, label: "Sydney" },
+    targets: [
+      { id: "rio", col: 3, row: 3, label: "Rio", hint: "Target 1: South America (Brazil)" },
+      { id: "cairo", col: 11, row: 1, label: "Cairo", hint: "Target 2: Africa (Egypt)" },
+      { id: "sydney", col: 18, row: 12, label: "Sydney", hint: "Target 3: Oceania (Australia)" },
+    ],
     grid: [
       [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
       [2,0,0,0,1,0,0,0,2,0,0,0,0,1,0,0,0,0,0,2],
