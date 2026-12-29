@@ -21,6 +21,11 @@ const startBtn = document.getElementById("start-btn");
 const instructionsBtn = document.getElementById("instructions-btn");
 const hudInstructionsBtn = document.getElementById("hud-instructions-btn");
 const closeInstructionsBtn = document.getElementById("close-instructions-btn");
+const pauseBtn = document.getElementById("pause-btn");
+const restartBtn = document.getElementById("restart-btn");
+const pauseModal = document.getElementById("pause-modal");
+const resumeBtn = document.getElementById("resume-btn");
+const pauseRestartBtn = document.getElementById("pause-restart-btn");
 const menuBtn = document.getElementById("menu-btn");
 
 const scoreDisplay = document.getElementById("score-display");
@@ -343,9 +348,9 @@ const LEVEL_TIME_LIMITS = {
   World: 150,
 };
 
-// Game state
+// Game state: "start" | "playing" | "paused" | "level_completed" | "win" | "lose"
 const state = {
-  screen: "menu", // "menu" | "playing"
+  screen: "start",
   score: 0,
   timeLeft: 90,
   region: "Europe",
@@ -881,14 +886,20 @@ function isModalOpen() {
   return (
     !instructionsModal.classList.contains("hidden") ||
     !questionModal.classList.contains("hidden") ||
+    !pauseModal.classList.contains("hidden") ||
     !resultModal.classList.contains("hidden")
   );
 }
 
 function showResultModal(won, summaryText) {
   state.gameOver = true;
+  if (won) {
+    state.screen = state.region === "World" ? "win" : "level_completed";
+  } else {
+    state.screen = "lose";
+  }
   keysPressed.clear();
-  resultBadge.textContent = won ? "Level Complete" : "Time's Up";
+  resultBadge.textContent = won ? (state.screen === "win" ? "Victory" : "Level Complete") : "Time's Up";
   resultTitle.textContent = won ? "You Won!" : "Level Failed";
   resultSummary.textContent = summaryText;
   retryBtn.textContent = won ? "Play Again" : "Retry Level";
@@ -1153,6 +1164,7 @@ function startGame() {
   startScreen.classList.add("hidden");
   instructionsModal.classList.add("hidden");
   questionModal.classList.add("hidden");
+  pauseModal.classList.add("hidden");
   resultModal.classList.add("hidden");
   hud.classList.remove("hidden");
   clueBar.classList.remove("hidden");
@@ -1161,12 +1173,31 @@ function startGame() {
   startLoop();
 }
 
+function pauseGame() {
+  if (state.screen !== "playing") return;
+  state.screen = "paused";
+  keysPressed.clear();
+  pauseModal.classList.remove("hidden");
+}
+
+function resumeGame() {
+  if (state.screen !== "paused") return;
+  state.screen = "playing";
+  lastTimestamp = 0;
+  pauseModal.classList.add("hidden");
+}
+
+function restartLevel() {
+  startGame();
+}
+
 function showMenu() {
-  state.screen = "menu";
+  state.screen = "start";
   stopLoop();
   startScreen.classList.remove("hidden");
   instructionsModal.classList.add("hidden");
   questionModal.classList.add("hidden");
+  pauseModal.classList.add("hidden");
   resultModal.classList.add("hidden");
   hud.classList.add("hidden");
   clueBar.classList.add("hidden");
@@ -1189,11 +1220,15 @@ levelCards.forEach((card) => {
 
 startBtn.addEventListener("click", startGame);
 menuBtn.addEventListener("click", showMenu);
+pauseBtn.addEventListener("click", pauseGame);
+restartBtn.addEventListener("click", restartLevel);
+resumeBtn.addEventListener("click", resumeGame);
+pauseRestartBtn.addEventListener("click", restartLevel);
 instructionsBtn.addEventListener("click", openInstructions);
 hudInstructionsBtn.addEventListener("click", openInstructions);
 closeInstructionsBtn.addEventListener("click", closeInstructions);
 continueBtn.addEventListener("click", closeQuestionModal);
-retryBtn.addEventListener("click", startGame);
+retryBtn.addEventListener("click", restartLevel);
 resultMenuBtn.addEventListener("click", showMenu);
 
 instructionsModal.addEventListener("click", (event) => {
@@ -1214,8 +1249,24 @@ const MOVEMENT_KEYS = new Set([
 ]);
 
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && !instructionsModal.classList.contains("hidden")) {
-    closeInstructions();
+  if (event.key === "Escape") {
+    if (!instructionsModal.classList.contains("hidden")) {
+      closeInstructions();
+      return;
+    }
+    if (state.screen === "paused") {
+      resumeGame();
+      return;
+    }
+    if (state.screen === "playing" && !isModalOpen()) {
+      pauseGame();
+      return;
+    }
+  }
+
+  if (event.code === "KeyP" && (state.screen === "playing" || state.screen === "paused")) {
+    if (state.screen === "playing" && !isModalOpen()) pauseGame();
+    else if (state.screen === "paused") resumeGame();
     return;
   }
 

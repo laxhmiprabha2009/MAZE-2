@@ -54,6 +54,8 @@
         </div>
       </div>
       <div class="hud-actions">
+        <button class="btn btn-ghost btn-small" id="pause-btn" type="button">Pause</button>
+        <button class="btn btn-ghost btn-small" id="restart-btn" type="button">Restart</button>
         <button class="btn btn-ghost btn-small" id="hud-instructions-btn" type="button">?</button>
         <button class="btn btn-secondary btn-small" id="menu-btn" type="button">Menu</button>
       </div>
@@ -177,6 +179,19 @@
           <button class="btn btn-primary hidden" id="continue-btn" type="button">
             Continue Exploring
           </button>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section class="overlay hidden" id="pause-modal" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <div class="card result-card">
+          <div class="badge">Paused</div>
+          <h2 class="modal-title" id="pause-title">Game Paused</h2>
+          <p class="result-summary">Take a breather! Resume when you're ready to continue exploring.</p>
+          <div class="action-row">
+            <button class="btn btn-primary" id="resume-btn" type="button">Resume</button>
+            <button class="btn btn-outline" id="pause-restart-btn" type="button">Restart Level</button>
+          </div>
         </div>
       </section>
 
