@@ -100,8 +100,14 @@ const MAZE_DATA = {
     ],
   },
   Asia: {
+    // Level 2: Two simultaneous targets — reach both Beijing & Tokyo
+    objective: "Reach BOTH targets: Beijing (China) AND Tokyo (Japan)!",
     start: { col: 1, row: 1, label: "Delhi" },
     destination: { col: 18, row: 12, label: "Tokyo" },
+    targets: [
+      { id: "beijing", col: 13, row: 3, label: "Beijing", hint: "Target 1: China (Great Wall)" },
+      { id: "tokyo", col: 18, row: 12, label: "Tokyo", hint: "Target 2: Japan (Mount Fuji)" },
+    ],
     grid: [
       [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2],
       [2,0,0,1,0,0,0,0,1,0,0,0,0,0,1,0,0,0,0,2],
@@ -250,6 +256,7 @@ const state = {
   region: "Europe",
   difficulty: "Easy",
   collectedClues: new Set(),
+  completedTargets: new Set(),
   reachedDestination: false,
 };
 
@@ -422,35 +429,40 @@ function drawEndpoints() {
 
   drawTinyLabel(maze.start.label, sx + TILE_SIZE / 2, sy - 6, "#14533c");
 
-  // Destination Flag Marker
-  const dx = maze.destination.col * TILE_SIZE;
-  const dy = maze.destination.row * TILE_SIZE;
-  const cx = dx + TILE_SIZE / 2;
-  const cy = dy + TILE_SIZE / 2;
+  // Destination Flag Marker(s) — supports single destination or simultaneous targets
+  const targets = maze.targets || [{ id: "main", ...maze.destination }];
+  targets.forEach((target) => {
+    const done = state.completedTargets.has(target.id);
+    const dx = target.col * TILE_SIZE;
+    const dy = target.row * TILE_SIZE;
+    const cx = dx + TILE_SIZE / 2;
+    const cy = dy + TILE_SIZE / 2;
 
-  ctx.fillStyle = "rgba(217, 119, 6, 0.22)";
-  ctx.fillRect(dx + 2, dy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
-  ctx.strokeStyle = "#d97706";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(dx + 2, dy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+    ctx.fillStyle = done ? "rgba(34, 122, 91, 0.25)" : "rgba(217, 119, 6, 0.22)";
+    ctx.fillRect(dx + 2, dy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+    ctx.strokeStyle = done ? "#227a5b" : "#d97706";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(dx + 2, dy + 2, TILE_SIZE - 4, TILE_SIZE - 4);
 
-  // Flag pole & pennant
-  ctx.strokeStyle = "#1b2a34";
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(cx - 5, cy + 12);
-  ctx.lineTo(cx - 5, cy - 11);
-  ctx.stroke();
+    // Flag pole & pennant
+    ctx.strokeStyle = "#1b2a34";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 5, cy + 12);
+    ctx.lineTo(cx - 5, cy - 11);
+    ctx.stroke();
 
-  ctx.fillStyle = "#e63946";
-  ctx.beginPath();
-  ctx.moveTo(cx - 4, cy - 11);
-  ctx.lineTo(cx + 11, cy - 5);
-  ctx.lineTo(cx - 4, cy + 2);
-  ctx.closePath();
-  ctx.fill();
+    ctx.fillStyle = done ? "#227a5b" : "#e63946";
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, cy - 11);
+    ctx.lineTo(cx + 11, cy - 5);
+    ctx.lineTo(cx - 4, cy + 2);
+    ctx.closePath();
+    ctx.fill();
 
-  drawTinyLabel(maze.destination.label, cx, dy - 6, "#92400e");
+    const labelText = done ? `✓ ${target.label}` : target.label;
+    drawTinyLabel(labelText, cx, dy - 6, done ? "#14533c" : "#92400e");
+  });
 }
 
 // Draw country clue pins along the maze
@@ -744,17 +756,29 @@ function checkInteractions() {
     }
   });
 
-  // Check destination reached
-  if (!state.reachedDestination) {
-    const dx = maze.destination.col * TILE_SIZE + TILE_SIZE / 2;
-    const dy = maze.destination.row * TILE_SIZE + TILE_SIZE / 2;
+  // Check target destination(s) reached (supports simultaneous targets in Level 2)
+  const targets = maze.targets || [{ id: "main", ...maze.destination }];
+  targets.forEach((target) => {
+    if (state.completedTargets.has(target.id)) return;
+    const dx = target.col * TILE_SIZE + TILE_SIZE / 2;
+    const dy = target.row * TILE_SIZE + TILE_SIZE / 2;
     if (Math.hypot(player.x - dx, player.y - dy) < TILE_SIZE * 0.6) {
-      state.reachedDestination = true;
+      state.completedTargets.add(target.id);
       state.score += 250;
-      clueText.textContent = `Destination reached: ${maze.destination.label}! (+250 pts) Pick another region from Menu.`;
+
+      const statusList = targets
+        .map((t) => `${state.completedTargets.has(t.id) ? "✓" : "○"} ${t.label}`)
+        .join("  |  ");
+
+      if (state.completedTargets.size === targets.length) {
+        state.reachedDestination = true;
+        clueText.textContent = `All targets reached! [${statusList}] (+250 pts) Pick another level from Menu.`;
+      } else {
+        clueText.textContent = `Target reached: ${target.label}! (+250 pts)  Status: ${statusList}`;
+      }
       updateHUD();
     }
-  }
+  });
 }
 
 // Update player position with smooth wall sliding
@@ -852,6 +876,7 @@ function startGame() {
   state.screen = "playing";
   state.score = 0;
   state.collectedClues.clear();
+  state.completedTargets.clear();
   state.reachedDestination = false;
   resetPlayerToStart();
 
